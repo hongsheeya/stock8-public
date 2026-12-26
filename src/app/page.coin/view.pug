@@ -1,0 +1,412 @@
+div(*ngIf="loading", class="dx-page")
+    div(class="dx-empty") 코인 화면을 준비하고 있습니다…
+
+div(*ngIf="!loading", class="dx-page coin-page")
+    div(class="dx-head")
+        div(class="dx-title")
+            h1 코인 자동매매
+            span(class="dx-chip", [class.is-off]="mode === 'off'", [class.is-warn]="mode === 'shadow'", [class.is-live]="mode === 'live'")
+                i
+                | {{modeLabel}}
+            span(class="dx-chip is-off") 업비트 · 관리자 전용
+        div(class="dx-tools")
+            span(class="dx-updated", *ngIf="engine?.updated_at") {{kst(engine.updated_at)}} 기준
+            button(class="dx-tool", (click)="load(false)", [disabled]="refreshing") {{refreshing ? '갱신 중' : '새로고침'}}
+
+    div(class="dx-alerts")
+        div(class="dx-alert is-danger", *ngIf="errorMessage")
+            strong 확인 필요
+            span {{errorMessage}}
+            button((click)="errorMessage = ''") 닫기
+        div(class="dx-alert is-ok", *ngIf="notice")
+            strong 완료
+            span {{notice}}
+            button((click)="notice = ''") 닫기
+        div(class="dx-alert is-warn", *ngIf="data && !data.available")
+            strong 실투자 서버 전용
+            span 코인 자동매매는 실투자 서버에서만 설정하고 실행합니다.
+            a(class="dx-tool", [href]="data.live_url") 실투자 화면으로
+        div(class="dx-alert is-danger", *ngIf="workerStatus")
+            strong 실행 상태
+            span {{workerStatus}}
+        div(class="dx-alert is-danger", *ngIf="activeLedger?.halted || engine?.halted")
+            strong 신규 진입 중단
+            span {{engine?.halt_reason || activeLedger?.halt_reason}}
+            button(class="dx-tool", (click)="resume()", [disabled]="!!busy") 다시 허용
+        div(class="dx-alert is-warn", *ngIf="mode !== 'live' && liveOpenPositions.length")
+            strong 실거래 보유 코인
+            span {{liveOpenPositions.join(', ')}} — 실거래 모드가 아니라 자동 손절 관리가 멈춰 있습니다. 업비트에서 직접 관리하거나 실거래를 다시 켜세요.
+        div(class="dx-alert is-info", *ngIf="mode === 'off'")
+            strong 꺼짐
+            span 업비트를 전혀 호출하지 않습니다. 먼저 '모의 운용'으로 신호와 가상 체결을 지켜본 뒤 실거래를 켜는 것을 권장합니다.
+
+    div(class="dx-kpis")
+        div(class="dx-kpi")
+            div(class="dx-kpi-label") 평가금액
+            div(class="dx-kpi-value") {{krw(engine?.equity || activeLedger?.equity || data?.policy?.seed_krw)}}
+            div(class="dx-kpi-sub") 시드 {{krw(data?.policy?.seed_krw)}} · {{modeLabel}} 장부
+        div(class="dx-kpi")
+            div(class="dx-kpi-label") 손익
+            div(class="dx-kpi-value", [class]="tone(equityChange())") {{signedKrw(equityChange())}}
+            div(class="dx-kpi-sub") 실현 {{signedKrw(activeLedger?.realized_krw || 0)}} · 거래 {{activeLedger?.trades || 0}}회
+        div(class="dx-kpi")
+            div(class="dx-kpi-label") 보유 코인
+            div(class="dx-kpi-value") {{(activeLedger?.open_positions || []).length}}개
+            div(class="dx-kpi-sub") {{(activeLedger?.open_positions || []).join(', ') || '모두 현금 대기'}}
+        div(class="dx-kpi")
+            div(class="dx-kpi-label") 다음 판단
+            div(class="dx-kpi-value is-muted") {{mode === 'off' ? '-' : kst(engine?.next_decision_at)}}
+            div(class="dx-kpi-sub") 4시간봉 마감 직후 (09·13·17·21·01·05시)
+            div(class="dx-kpi-sub", *ngIf="awakeLabel") {{awakeLabel}}
+
+    section(class="dx-card", *ngIf="progress && !progress.error")
+        div(class="dx-card-head")
+            h2 실거래 전 검증 진행
+                span(class="dx-tag", [class.is-ok]="progress.ready") {{progress.ready ? '조건 충족' : '진행 중'}}
+            small 모의 운용 {{progress.gates.weeks.target}}주 · 진입 {{progress.gates.entries.target}}회 · 신호 일치 {{progress.gates.match.target}}% 이상 · 미끄러짐 {{progress.gates.slippage?.target}}% 이하면 소액 실거래 검토. 점검용 코인은 프로그램 동작 확인용이며 성과·실거래에는 들어가지 않습니다.
+        div(class="coin-gates")
+            div(class="coin-gate")
+                div(class="coin-gate-head")
+                    strong 모의 운용 기간
+                    span {{progress.weeks}} / {{progress.gates.weeks.target}}주
+                div(class="coin-bar")
+                    i([style.width.%]="gatePct(progress.gates.weeks)", [class.is-ok]="progress.gates.weeks.ok")
+                small {{kstDate(progress.started_at)}} 시작
+            div(class="coin-gate")
+                div(class="coin-gate-head")
+                    strong 진입 횟수
+                    span {{progress.entries}} / {{progress.gates.entries.target}}회
+                div(class="coin-bar")
+                    i([style.width.%]="gatePct(progress.gates.entries)", [class.is-ok]="progress.gates.entries.ok")
+                small 운용 4개 {{progress.entries_main || 0}}회 + 점검용 {{progress.probe_markets?.length || 0}}개 {{progress.entries_probe || 0}}회 · 하락장(50일선 아래)에는 진입이 없습니다
+            div(class="coin-gate")
+                div(class="coin-gate-head")
+                    strong 신호 일치율
+                    span {{progress.match_pct === null ? '비교할 신호 없음' : progress.match_pct + '%'}}
+                div(class="coin-bar")
+                    i([style.width.%]="progress.match_pct || 0", [class.is-ok]="progress.gates.match.ok")
+                small 같은 시세로 다시 계산한 결과와 비교 · {{progress.compared_count}}건 중 {{progress.matched}}건 일치
+            div(class="coin-gate")
+                div(class="coin-gate-head")
+                    strong 주문 미끄러짐 (중앙값)
+                    span {{progress.slippage_median_pct === null ? '아직 없음' : progress.slippage_median_pct + '%'}}
+                div(class="coin-bar")
+                    i([style.width.%]="slipPct()", [class.is-ok]="progress.gates.slippage?.ok", [class.is-warn]="progress.slippage_median_pct > progress.gates.slippage?.target")
+                small 모델 가격 대비 한쪽 {{progress.gates.slippage?.target}}% 이하 · 표본 {{progress.slippage_samples}}건
+            div(class="coin-gate")
+                div(class="coin-gate-head")
+                    strong 4시간봉 판단
+                    span {{progress.decided_bars}} / {{progress.expected_bars}}
+                div(class="coin-bar")
+                    i([style.width.%]="progress.coverage_pct || 0", [class.is-ok]="progress.missed_count === 0", [class.is-warn]="progress.missed_count > 0")
+                small(*ngIf="progress.missed_count === 0") 빠진 판단 없음
+                small(class="dx-down", *ngIf="progress.missed_count > 0") 빠진 판단 {{progress.missed_count}}회 (PC 절전·작업 중단) · 최근 {{missedLabel()}}
+        div(class="dx-table-wrap", *ngIf="progress.compared?.length")
+            table(class="dx-table")
+                thead
+                    tr
+                        th 코인
+                        th 신호(4시간봉 마감)
+                        th 결과
+                        th 모의 청산
+                        th 다시 계산한 청산
+                tbody
+                    tr(*ngFor="let c of progress.compared")
+                        td {{c.market.replace('KRW-', '')}}
+                        td {{kst(c.bar_end)}}
+                        td
+                            span(class="dx-tag", [class.is-ok]="c.status === 'match'", [class.is-warn]="c.status === 'pending'", [class.is-danger]="c.status !== 'match' && c.status !== 'pending'") {{compareLabel(c.status)}}
+                        td {{c.shadow_exit ? kst(c.shadow_exit) : '보유 중'}}
+                        td {{c.replay_exit ? kst(c.replay_exit) : '보유 중'}}
+
+    section(class="dx-card")
+        div(class="dx-card-head")
+            h2 코인별 현황
+                span(class="dx-count") {{sleeves.length}}
+            small 55개 4시간봉 고점을 넘고 50일선 위에서 마감하면 매수, 손절가 아래로 내려가면 매도
+            span(class="dx-tag", [class.is-ok]="engine?.feed === 'websocket'", [class.is-warn]="engine?.feed && engine?.feed !== 'websocket'") 손절 감시: {{feedLabel}}
+        div(class="dx-empty", *ngIf="!sleeves.length") {{mode === 'off' ? '모드를 켜면 현황이 표시됩니다.' : '첫 판단을 준비하고 있습니다.'}}
+        div(class="dx-table-wrap", *ngIf="sleeves.length")
+            table(class="dx-table")
+                thead
+                    tr
+                        th 코인
+                        th 상태
+                        th(class="num") 현재가·종가
+                        th(class="num") 55봉 고점
+                        th(class="num") 50일선
+                        th(class="num") 손절가
+                        th(class="num") 평가
+                        th 최근 판단
+                tbody
+                    tr(*ngFor="let r of sleeves; trackBy: trackByMarket")
+                        td
+                            div(class="dx-sym")
+                                strong {{r.market.replace('KRW-', '')}}
+                                small {{coinName(r.market)}}
+                        td
+                            span(class="dx-tag", [class.is-buy]="r.long", [class.is-warn]="r.pending") {{stateLabel(r)}}
+                        td(class="num") {{price(r.price)}}
+                        td(class="num") {{price(r.indicators?.donchian_high)}}
+                        td(class="num") {{price(r.indicators?.sma50d)}}
+                        td(class="num") {{r.long ? price(r.stop) : '-'}}
+                        td(class="num")
+                            | {{krw(r.value)}}
+                            small([class]="tone(r.unrealized_krw)", *ngIf="r.long") {{signedKrw(r.unrealized_krw)}}
+                        td(class="dx-wrap dx-muted") {{r.last_reason || '-'}}
+
+    div(class="dx-grid-2")
+        section(class="dx-card")
+            div(class="dx-card-head")
+                h2 운용 설정
+                small 꺼짐은 아무 것도 하지 않습니다
+            div(class="coin-field")
+                label 모드
+                div(class="dx-seg")
+                    button([class.is-on]="mode === 'off'", (click)="setMode('off')", [disabled]="!!busy || !data?.available") 꺼짐
+                    button([class.is-on]="mode === 'shadow'", (click)="setMode('shadow')", [disabled]="!!busy || !data?.available") 모의 운용
+                    button([class.is-on]="mode === 'live'", (click)="setMode('live')", [disabled]="!!busy || !data?.available") 실거래
+            div(class="coin-confirm", *ngIf="showLiveConfirm")
+                p 실거래를 켜면 시드 {{krw(data?.policy?.seed_krw)}} 안에서 업비트에 실제 시장가 주문을 냅니다. 업비트에는 서버 손절 주문이 없어서, 이 PC가 꺼져 있으면 손절도 멈춥니다.
+                p 확인 문구 '{{data?.live_confirm_text}}'를 입력하세요. 30분 안에 통과한 연결 테스트가 필요합니다.
+                div(class="coin-row")
+                    input(class="dx-input", [(ngModel)]="liveConfirm", placeholder="실거래 시작")
+                    button(class="dx-tool is-danger", (click)="confirmLive()", [disabled]="!!busy") 실거래 켜기
+                    button(class="dx-tool", (click)="showLiveConfirm = false") 취소
+            div(class="coin-field")
+                label 시드 (원)
+                input(class="dx-input", type="number", [(ngModel)]="form.seed_krw", min="50000", step="10000")
+            div(class="coin-field")
+                label 1회 주문 한도 (원)
+                input(class="dx-input", type="number", [(ngModel)]="form.max_order_krw", min="0", step="10000", placeholder="0 = 코인당 시드의 2배")
+            div(class="coin-field")
+                label 운용 코인
+                div(class="coin-markets")
+                    label(*ngFor="let m of data?.all_markets || []")
+                        input(type="checkbox", [(ngModel)]="form.markets[m]")
+                        span {{m.replace('KRW-', '')}}
+                        small(*ngIf="m === 'KRW-DOGE'") 호가 단위가 커서 비용 큼
+            div(class="coin-actions")
+                button(class="dx-tool is-primary", (click)="saveSettings()", [disabled]="!!busy || !data?.available") 저장
+                small 시드는 코인 수로 똑같이 나눠 코인마다 따로 운용합니다.
+
+        section(class="dx-card")
+            div(class="dx-card-head")
+                h2 업비트 연결
+                span(class="dx-tag", [class.is-ok]="keysConfigured") {{keysConfigured ? '등록됨 ' + (data?.keys?.access_hint || '') : '미등록'}}
+            div(class="coin-field")
+                label Access Key
+                input(class="dx-input", type="password", autocomplete="off", [(ngModel)]="keyForm.access_key", placeholder="업비트 Open API Access Key")
+            div(class="coin-field")
+                label Secret Key
+                input(class="dx-input", type="password", autocomplete="off", [(ngModel)]="keyForm.secret_key", placeholder="업비트 Open API Secret Key")
+            div(class="coin-actions")
+                button(class="dx-tool is-primary", (click)="saveKeys()", [disabled]="!!busy || !data?.available || !keyForm.access_key || !keyForm.secret_key") 키 저장
+                button(class="dx-tool", (click)="testConnection()", [disabled]="!!busy || !keysConfigured") {{busy === 'test' ? '확인 중' : '연결 테스트'}}
+                button(class="dx-tool is-danger", (click)="deleteKeys()", [disabled]="!!busy || !keysConfigured") 삭제
+            div(class="coin-conn", *ngIf="data?.connection?.at")
+                div(*ngIf="data.connection.ok")
+                    | 연결 성공 · {{kst(data.connection.at)}} · 주문 가능 원화 {{krw(data.connection.krw)}}
+                    span(*ngIf="data.connection.coins?.length")  · 보유 코인 {{data.connection.coins.length}}종
+                div(class="dx-down", *ngIf="!data.connection.ok") {{data.connection.message}}
+            ul(class="coin-notes")
+                li 키는 암호화해서 저장하고 화면에 다시 보여주지 않습니다.
+                li 업비트에서 키를 만들 때 이 PC의 공인 IP를 허용 IP로 등록하세요.
+                li 권한은 자산조회·주문조회·주문하기만 켜고, 출금은 꼭 끄세요.
+
+    section(class="dx-card")
+        div(class="dx-card-head")
+            h2 알림
+                span(class="dx-tag", [class.is-ok]="!!data?.alerts?.discord") {{data?.alerts?.discord ? '디스코드 연결됨' : '미설정'}}
+            small 매수·매도·손절·진입 중단·작업 오류를 디스코드로 보냅니다
+        div(class="coin-field")
+            label 디스코드 웹훅
+            input(class="dx-input", type="password", autocomplete="off", [(ngModel)]="alertForm.webhook", [placeholder]="data?.alerts?.discord || 'https://discord.com/api/webhooks/...'")
+        div(class="coin-field")
+            label PC 꺼짐 감시
+            input(class="dx-input", type="password", autocomplete="off", [(ngModel)]="alertForm.hc_url", [placeholder]="data?.alerts?.hc || 'https://hc-ping.com/... (healthchecks.io)'")
+        div(class="coin-field")
+            label 모의 운용 알림
+            label(class="coin-check")
+                input(type="checkbox", [(ngModel)]="alertForm.notify_shadow")
+                span 모의 매수·매도도 알림 받기
+        div(class="coin-actions")
+            button(class="dx-tool is-primary", (click)="saveAlerts()", [disabled]="!!busy || !data?.available") 저장
+            button(class="dx-tool", (click)="testAlerts()", [disabled]="!!busy || (!data?.alerts?.discord && !data?.alerts?.hc)") {{busy === 'alert-test' ? '보내는 중' : '테스트 보내기'}}
+            button(class="dx-tool is-danger", (click)="clearAlerts()", [disabled]="!!busy || (!data?.alerts?.discord && !data?.alerts?.hc)") 삭제
+        div(class="coin-conn")
+            div(*ngIf="data?.alerts?.state?.last_sent") 마지막 알림 {{kst(data.alerts.state.last_sent)}}
+            div(*ngIf="data?.alerts?.state?.last_ping") 마지막 생존 신호 {{kst(data.alerts.state.last_ping)}} (5분마다)
+            div(class="dx-down", *ngIf="data?.alerts?.state?.last_error") 알림 실패: {{data.alerts.state.last_error}} ({{kst(data.alerts.state.last_error_at)}})
+            div(class="dx-down", *ngIf="data?.alerts?.state?.last_ping_error") 생존 신호 실패: {{data.alerts.state.last_ping_error}}
+        ul(class="coin-notes")
+            li 디스코드: 알림 받을 채널 → 채널 편집 → 연동 → 웹후크 → 새 웹후크 → 웹후크 URL 복사
+            li PC 꺼짐 감시: healthchecks.io 가입 → Add Check (Period 5분, Grace 15분) → Integrations에서 디스코드 연결 → Ping URL 복사. 이 PC가 5분마다 신호를 보내고, 15분 넘게 끊기면 healthchecks.io가 대신 알려줍니다.
+            li 주소에는 비밀 토큰이 들어 있어 암호화해서 저장하고 화면에는 앞부분만 보여줍니다.
+
+    section(class="dx-card")
+        div(class="dx-card-head")
+            h2 최근 기록
+                span(class="dx-count") {{data?.events?.length || 0}}
+            small 매수·매도·보류·오류 (모의 운용 기록은 '모의'로 표시)
+        div(class="dx-empty", *ngIf="!data?.events?.length") 아직 기록이 없습니다.
+        div(class="dx-table-wrap", *ngIf="data?.events?.length")
+            table(class="dx-table")
+                tbody
+                    tr(*ngFor="let e of data.events")
+                        td(class="dx-muted") {{e.created}}
+                        td
+                            span(class="dx-tag", [ngClass]="eventTone(e.event_type)") {{eventLabel(e.event_type)}}
+                        td(class="dx-wrap") {{e.message}}
+
+    section(class="dx-card coin-hist")
+        div(class="dx-card-head coin-research-head", (click)="toggleHistory()")
+            h2 과거 성과
+                span(class="dx-count", *ngIf="history") {{history.meta.start}} ~ {{history.meta.end}}
+            small {{showHistory ? '접기' : '펼치기'}}
+        div(*ngIf="showHistory && !history", class="dx-empty") 불러오는 중…
+        div(*ngIf="showHistory && history")
+            div(class="dx-kpis coin-hist-kpis")
+                div(class="dx-kpi")
+                    div(class="dx-kpi-label") 연수익 (이 규칙)
+                    div(class="dx-kpi-value", [class]="tone(history.stats.cagr)") {{signedPct(history.stats.cagr)}}
+                    div(class="dx-kpi-sub") 단순 보유 {{signedPct(history.stats.bh_cagr)}}
+                div(class="dx-kpi")
+                    div(class="dx-kpi-label") 최대 낙폭
+                    div(class="dx-kpi-value") {{history.stats.mdd}}%
+                    div(class="dx-kpi-sub") 단순 보유 {{history.stats.bh_mdd}}%
+                div(class="dx-kpi")
+                    div(class="dx-kpi-label") 거래
+                    div(class="dx-kpi-value") {{history.stats.trades}}회
+                    div(class="dx-kpi-sub") 승률 {{history.stats.win_pct}}% · 평균 이익 {{signedPct(history.stats.avg_win_pct)}} / 손실 {{history.stats.avg_loss_pct}}%
+                div(class="dx-kpi")
+                    div(class="dx-kpi-label") 누적 수익
+                    div(class="dx-kpi-value", [class]="tone(history.stats.total)") {{signedPct(history.stats.total)}}
+                    div(class="dx-kpi-sub") 단순 보유 {{signedPct(history.stats.bh_total)}}
+
+            div(class="coin-hist-legend")
+                span
+                    i(class="is-s1")
+                    | 이 규칙 (4개 코인 25%씩)
+                span
+                    i(class="is-s2")
+                    | 같은 4개 코인 단순 보유
+                small 시작 금액 = 100 · 세로축은 로그 눈금
+            div(class="coin-hist-chart", (mousemove)="onHistMove($event)", (mouseleave)="hoverIdx = -1")
+                svg(viewBox="0 0 760 300", preserveAspectRatio="none", role="img", aria-label="이 규칙과 단순 보유의 누적 성과")
+                    g(class="coin-grid")
+                        g(*ngFor="let t of chart.yTicks")
+                            line(x1="48", [attr.x2]="chart.w - chart.r", [attr.y1]="t.y", [attr.y2]="t.y")
+                            text(x="42", [attr.y]="t.y + 4", text-anchor="end") {{t.label}}
+                        g(*ngFor="let t of chart.xTicks")
+                            text([attr.x]="t.x", [attr.y]="chart.h - 6", text-anchor="middle") {{t.label}}
+                    path(class="coin-line is-s2", [attr.d]="chart.pathB")
+                    path(class="coin-line is-s1", [attr.d]="chart.pathA")
+                    text(class="coin-endlabel", [attr.x]="chart.w - chart.r + 6", [attr.y]="chart.endA.y + 4") {{chart.endA.label}}
+                    text(class="coin-endlabel", [attr.x]="chart.w - chart.r + 6", [attr.y]="chart.endB.y + 4") {{chart.endB.label}}
+                    g(*ngIf="hoverIdx >= 0")
+                        line(class="coin-cross", [attr.x1]="chart.px[hoverIdx]", [attr.x2]="chart.px[hoverIdx]", y1="10", [attr.y2]="chart.h - chart.b")
+                        circle(class="coin-dot is-s1", [attr.cx]="chart.px[hoverIdx]", [attr.cy]="chart.pyA[hoverIdx]", r="4")
+                        circle(class="coin-dot is-s2", [attr.cx]="chart.px[hoverIdx]", [attr.cy]="chart.pyB[hoverIdx]", r="4")
+                div(class="coin-tip", *ngIf="hoverIdx >= 0", [style.left.%]="tipLeft()")
+                    strong {{history.daily[hoverIdx][0]}}
+                    div
+                        i(class="is-s1")
+                        | 이 규칙 {{fmtIndex(history.daily[hoverIdx][1])}}
+                    div
+                        i(class="is-s2")
+                        | 단순 보유 {{fmtIndex(history.daily[hoverIdx][2])}}
+                    div(class="dx-muted") 고점 대비 {{history.daily[hoverIdx][3]}}%
+
+            h3(class="coin-hist-sub") 연도별 수익
+            div(class="coin-hist-legend")
+                span
+                    i(class="is-s1")
+                    | 이 규칙
+                span
+                    i(class="is-s2")
+                    | 단순 보유
+                small 2019년은 10월 21일부터, 2026년은 10월 24일까지
+            div(class="coin-hist-chart")
+                svg(viewBox="0 0 760 220", preserveAspectRatio="none", role="img", aria-label="연도별 수익률")
+                    line(class="coin-zero", x1="40", x2="752", [attr.y1]="bars.zero", [attr.y2]="bars.zero")
+                    g(*ngFor="let b of bars.items")
+                        rect(class="coin-bar-s1", [attr.x]="b.x", [attr.y]="b.a.y", width="26", [attr.height]="b.a.h", rx="3")
+                            title {{b.year}} 이 규칙 {{signedPct(b.a.v)}}
+                        rect(class="coin-bar-s2", [attr.x]="b.x + 28", [attr.y]="b.b.y", width="26", [attr.height]="b.b.h", rx="3")
+                            title {{b.year}} 단순 보유 {{signedPct(b.b.v)}}
+                        text(class="coin-barlabel", [attr.x]="b.x + 13", [attr.y]="b.a.v >= 0 ? b.a.y - 4 : b.a.y + b.a.h + 12", text-anchor="middle") {{signedPct(b.a.v)}}
+                        text(class="coin-axislabel", [attr.x]="b.x + 27", y="214", text-anchor="middle") {{b.year}}{{b.partial ? '*' : ''}}
+            div(class="dx-table-wrap")
+                table(class="dx-table")
+                    thead
+                        tr
+                            th 연도
+                            th(class="num") 이 규칙
+                            th(class="num") 단순 보유
+                    tbody
+                        tr(*ngFor="let y of history.years")
+                            td {{y.year}}{{y.partial ? ' (일부)' : ''}}
+                            td(class="num", [class]="tone(y.strategy)") {{signedPct(y.strategy)}}
+                            td(class="num", [class]="tone(y.buy_hold)") {{signedPct(y.buy_hold)}}
+
+            h3(class="coin-hist-sub") 코인별
+            div(class="dx-table-wrap")
+                table(class="dx-table")
+                    thead
+                        tr
+                            th 코인
+                            th(class="num") 이 규칙 누적
+                            th(class="num") 단순 보유 누적
+                            th(class="num") 거래
+                            th(class="num") 승률
+                            th(class="num") 평균 보유
+                            th(class="num") 최고 / 최악 거래
+                    tbody
+                        tr(*ngFor="let c of history.coins")
+                            td
+                                div(class="dx-sym")
+                                    strong {{c.market.replace('KRW-', '')}}
+                                    small {{c.first !== history.meta.start ? c.first + ' 상장부터' : ''}}
+                            td(class="num", [class]="tone(c.strategy_pct)") {{signedPct(c.strategy_pct)}}
+                            td(class="num", [class]="tone(c.buy_hold_pct)") {{signedPct(c.buy_hold_pct)}}
+                            td(class="num") {{c.trades}}
+                            td(class="num") {{c.win_pct}}%
+                            td(class="num") {{c.avg_hold_days}}일
+                            td(class="num") {{signedPct(c.best_pct)}} / {{c.worst_pct}}%
+            p(class="dx-muted coin-hist-note")
+                | 실제 엔진과 같은 규칙·같은 운용 방식(코인마다 25%를 따로 굴리고 다시 나누지 않음)으로 {{history.meta.candles}}을 재생한 결과입니다.
+                | 비용은 한쪽 {{history.meta.fee_side_pct}}%에 호가 반 칸을 더해 실제(0.05%)보다 보수적으로 잡았습니다.
+                | 2019-10~2025-10 구간 연 {{signedPct(history.stats.g1_cagr)}}·낙폭 {{history.stats.g1_mdd}}%, 그 뒤 1년 {{signedPct(history.stats.recent_pct)}}.
+                | 같은 기간 단순 보유는 연 {{signedPct(history.stats.bh_cagr)}}·낙폭 {{history.stats.bh_mdd}}%였습니다. 손절 폭 ×4는 2018~2019 결과를 본 뒤 고른 값이라 앞으로의 모의 운용이 진짜 검증입니다. 과거 성과가 미래를 보장하지 않습니다.
+
+    section(class="dx-card dx-details")
+        div(class="dx-card-head coin-research-head", (click)="showResearch = !showResearch")
+            h2 전략 검증 요약
+            small {{showResearch ? '접기' : '펼치기'}}
+        div(*ngIf="showResearch", class="coin-research")
+            p 규칙: 4시간봉 종가가 직전 55개 봉의 고점을 넘고 일봉 50일선 위면 매수합니다. 매수 뒤 최고가에서 ATR(14)×4를 뺀 손절가를 올려가며 그 아래로 내려가면 매도합니다. (10-24에 손절 폭을 ×2에서 ×4로 넓히고 모의 운용을 다시 시작했습니다.) 10-31부터 매수 금액은 코인 몫 × min(100%, 60% ÷ 최근 30일 변동성)입니다. 신호는 같습니다. 아래 과거 성과 차트는 비중 조절 전 규칙입니다.
+            table(class="dx-table")
+                thead
+                    tr
+                        th 구간 (비용 한쪽 0.1%+호가 반 칸)
+                        th(class="num") ×4 (현재)
+                        th(class="num") ×2 (이전)
+                        th 비고
+                tbody
+                    tr
+                        td 2019-10 ~ 2026-10 (4개 코인)
+                        td(class="num dx-up") 연 +41.9% · 낙폭 -21.3%
+                        td(class="num") 연 +16.1% · 낙폭 -15.9%
+                        td 비용 2배에서도 연 +38.4%
+                    tr
+                        td 2018-01 ~ 2019-10 (BTC·ETH·XRP, 폭락장)
+                        td(class="num dx-up") 연 +41.7% · 낙폭 -18.6%
+                        td(class="num") 연 +11.2% · 낙폭 -13.4%
+                        td 같은 기간 단순 보유 연 -54.5%
+                    tr
+                        td 다른 대형 코인 16개에 하나씩
+                        td(class="num") 14개에서 ×2보다 좋음
+                        td(class="num") -
+                        td 코인 하나만 들면 낙폭 -40~-80% → 4개 분산이 핵심
+            p(class="dx-muted") 하락장에서는 대부분 현금으로 기다리고, 상승 추세에 올라타는 추세 추종입니다. ×4는 2018~2019 결과를 본 뒤 고른 값이라 진짜 검증은 앞으로의 모의 운용입니다. 모의 운용 8주·진입 15회·신호 일치 90%·미끄러짐 0.15% 이하를 확인한 뒤 소액 실거래를 검토합니다.

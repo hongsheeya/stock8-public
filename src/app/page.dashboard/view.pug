@@ -1,0 +1,1063 @@
+//- ============================================================
+//- Trading Dashboard
+//- ============================================================
+
+//- Toast Notifications (Fixed right-bottom)
+div(class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none",
+    style="max-width: 360px")
+    div(*ngFor="let toast of toasts",
+        class="pointer-events-auto glass-card-light border-l-4 px-4 py-3 flex items-start gap-3 animate-slide-in",
+        [class]="toastBorderClass(toast.type)")
+        div(class="flex items-center justify-center w-6 h-6 rounded-full shrink-0 mt-0.5",
+            [class]="toastIconClass(toast.type)")
+            svg(*ngIf="toast.type === 'success'", xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-3.5")
+                path(fill-rule="evenodd", d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z", clip-rule="evenodd")
+            svg(*ngIf="toast.type === 'error'", xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-3.5")
+                path(fill-rule="evenodd", d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 10 5Zm0 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z", clip-rule="evenodd")
+            svg(*ngIf="toast.type === 'warning'", xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-3.5")
+                path(fill-rule="evenodd", d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 6a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 6Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z", clip-rule="evenodd")
+            svg(*ngIf="toast.type === 'info'", xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-3.5")
+                path(fill-rule="evenodd", d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z", clip-rule="evenodd")
+        div(class="flex-1 min-w-0")
+            div(class="text-xs font-semibold text-white") {{toast.title}}
+            div(class="text-xs text-slate-400 truncate mt-0.5") {{toast.message}}
+        button((click)="removeToast(toast.id)",
+            class="shrink-0 text-slate-500 hover:text-white transition-colors")
+            svg(xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-4")
+                path(d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z")
+
+//- Edit Cycle Modal
+div(*ngIf="showEditModal",
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm")
+    div(class="glass-card p-6 w-full max-w-md mx-4")
+        div(class="flex items-center justify-between mb-4")
+            h3(class="text-[15px] font-semibold text-white") {{t('cycle.edit_title')}}
+            button((click)="closeEditModal()",
+                class="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors")
+                svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-5")
+                    path(stroke-linecap="round", stroke-linejoin="round", d="M6 18 18 6M6 6l12 12")
+
+        //- Symbol info
+        div(class="flex items-center gap-2 mb-4 px-3 py-2 rounded-lg bg-white/5")
+            span(class="text-sm font-bold text-white") {{editSymbol}}
+            span(class="text-[10px] text-slate-400") {{t('common.round')}} {{editCurrentRound}} | {{t('cycle.invested')}} ${{editTotalSpent | number:'1.0-0'}}
+
+        //- Editable fields
+        div(class="space-y-3")
+            div
+                label(class="text-xs text-slate-400 mb-1 block") {{t('engine.target_profit')}}
+                input([(ngModel)]="editTargetProfit",
+                    type="number", step="0.5", min="0.5", max="100",
+                    class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white focus:outline-none focus:border-indigo-400/50")
+            div
+                label(class="text-xs text-slate-400 mb-1 block") {{t('engine.division_count')}}
+                input([(ngModel)]="editDivisionCount",
+                    type="number", step="1", [min]="editCurrentRound || 1", max="200",
+                    class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white focus:outline-none focus:border-indigo-400/50")
+                div(*ngIf="editCurrentRound > 0",
+                    class="text-[10px] text-slate-500 mt-1") {{t('cycle.edit_min_division')}} {{editCurrentRound}}
+            div
+                label(class="text-xs text-slate-400 mb-1 block") {{t('engine.investment')}}
+                input([(ngModel)]="editTotalInvestment",
+                    type="number", step="100", [min]="editTotalSpent || 100",
+                    class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white focus:outline-none focus:border-indigo-400/50")
+                div(*ngIf="editTotalSpent > 0",
+                    class="text-[10px] text-slate-500 mt-1") {{t('cycle.edit_min_investment')}} ${{editTotalSpent | number:'1.0-0'}}
+
+        //- Actions
+        div(class="flex gap-3 mt-5")
+            button((click)="closeEditModal()",
+                class="flex-1 px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-slate-400 text-[13px] font-medium hover:bg-white/10 transition-colors")
+                | {{t('engine.start_cancel')}}
+            button((click)="saveEditCycle()",
+                [disabled]="editLoading",
+                class="flex-1 px-4 py-2.5 rounded-lg bg-indigo-500 text-white text-[13px] font-semibold hover:bg-indigo-600 transition-colors disabled:opacity-50")
+                | {{editLoading ? t('common.loading') : t('cycle.edit_save')}}
+
+//- Extension Modal
+div(*ngIf="showExtensionModal",
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm")
+    div(class="glass-card p-6 w-full max-w-md mx-4")
+        div(class="flex items-center justify-between mb-4")
+            h3(class="text-[15px] font-semibold text-white") {{t('ext.title')}}
+            button((click)="closeExtensionModal()",
+                class="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors")
+                svg(xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-5")
+                    path(d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z")
+
+        div(class="mb-4 px-3 py-2 rounded-lg bg-orange-500/10 border border-orange-400/20 text-xs text-orange-300")
+            | {{extensionSymbol}} — {{t('ext.desc')}}
+
+        //- Extra Rounds Selection
+        div(class="mb-4")
+            label(class="text-xs text-slate-400 mb-2 block") {{t('ext.extra_rounds')}}
+            div(class="grid grid-cols-3 gap-2")
+                button(*ngFor="let r of [10, 20, 40]",
+                    (click)="extensionExtraRounds = r",
+                    class="px-3 py-2 rounded-lg text-[13px] font-medium transition-colors border",
+                    [class]="extensionExtraRounds === r ? 'bg-indigo-500/20 border-indigo-400/30 text-indigo-300' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'")
+                    | +{{r}}
+
+        //- Extra Investment Input
+        div(class="mb-5")
+            label(class="text-xs text-slate-400 mb-2 block") {{t('ext.extra_investment')}}
+            input(type="number",
+                [(ngModel)]="extensionExtraInvestment",
+                placeholder="0",
+                min="0",
+                step="100",
+                class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white placeholder-slate-600 focus:border-indigo-400/50 focus:outline-none")
+
+        //- Actions
+        div(class="flex items-center gap-2")
+            button((click)="extendCycle()",
+                class="flex-1 px-4 py-2 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-[13px] font-medium hover:bg-indigo-500/30 transition-colors")
+                | {{t('ext.extend')}}
+            button((click)="closeExtensionModal()",
+                class="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-400 text-[13px] hover:bg-white/10 transition-colors")
+                | {{t('ext.cancel')}}
+
+//- Start Cycle Confirmation Modal
+div(*ngIf="showStartModal",
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm")
+    div(class="glass-card p-6 w-full max-w-md mx-4")
+        div(class="flex items-center justify-between mb-4")
+            h3(class="text-[15px] font-semibold text-white") {{t('engine.start_modal_title')}}
+            button((click)="closeStartModal()",
+                class="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors")
+                svg(xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-5")
+                    path(d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z")
+
+        //- Symbol Info
+        div(class="mb-4 px-3 py-2 rounded-lg bg-indigo-500/10 border border-indigo-400/20 flex items-center gap-2")
+            span(class="text-sm font-bold text-indigo-300") {{startModalSymbol}}
+            span(*ngIf="startModalName", class="text-xs text-slate-400") {{startModalName}}
+
+        //- Loading
+        div(*ngIf="startModalLoading", class="flex items-center justify-center py-8")
+            div(class="text-[13px] text-slate-500") {{t('common.loading')}}
+
+        //- Form
+        div(*ngIf="!startModalLoading")
+            div(class="text-xs text-slate-500 mb-3") {{t('engine.start_modal_desc')}}
+
+            //- Investment
+            div(class="mb-3")
+                label(class="text-xs text-slate-400 mb-1 block") {{t('engine.investment')}}
+                input(type="number",
+                    [(ngModel)]="startModalInvestment",
+                    min="100",
+                    step="100",
+                    class="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white placeholder-slate-600 focus:border-indigo-400/50 focus:outline-none")
+
+            //- Division
+            div(class="mb-3")
+                label(class="text-xs text-slate-400 mb-1 block") {{t('engine.division_count')}}
+                div(class="grid grid-cols-4 gap-2")
+                    button(*ngFor="let d of [20, 30, 40, 50]",
+                        (click)="startModalDivision = d",
+                        class="px-3 py-2 rounded-lg text-[13px] font-medium transition-colors border",
+                        [class]="startModalDivision === d ? 'bg-indigo-500/20 border-indigo-400/30 text-indigo-300' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'")
+                        | {{d}}
+                input(type="number",
+                    [(ngModel)]="startModalDivision",
+                    min="1",
+                    max="100",
+                    class="w-full mt-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white placeholder-slate-600 focus:border-indigo-400/50 focus:outline-none")
+
+            //- Target Profit
+            div(class="mb-3")
+                label(class="text-xs text-slate-400 mb-1 block") {{t('engine.target_profit')}}
+                div(class="grid grid-cols-4 gap-2")
+                    button(*ngFor="let tp of [5, 8, 10, 15]",
+                        (click)="startModalTarget = tp",
+                        class="px-3 py-2 rounded-lg text-[13px] font-medium transition-colors border",
+                        [class]="startModalTarget === tp ? 'bg-indigo-500/20 border-indigo-400/30 text-indigo-300' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'")
+                        | {{tp}}%
+                input(type="number",
+                    [(ngModel)]="startModalTarget",
+                    min="1",
+                    max="100",
+                    step="0.5",
+                    class="w-full mt-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white placeholder-slate-600 focus:border-indigo-400/50 focus:outline-none")
+
+            //- Preview Info
+            div(class="mb-4 px-3 py-2 rounded-lg bg-white/5 border border-white/5 text-xs text-slate-500")
+                div(class="flex items-center justify-between mb-1")
+                    span {{t('engine.per_round_amount')}}
+                    span(class="text-slate-300 font-medium") ${{formatUSD(startModalInvestment / startModalDivision)}}
+                div(class="flex items-center justify-between")
+                    span {{t('engine.total_rounds')}}
+                    span(class="text-slate-300 font-medium") {{startModalDivision}} {{t('common.round')}}
+
+            //- Actions
+            div(class="flex items-center gap-2")
+                button((click)="confirmStartCycle()",
+                    class="flex-1 px-4 py-2 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-[13px] font-medium hover:bg-indigo-500/30 transition-colors")
+                    | {{t('engine.start_confirm')}}
+                button((click)="closeStartModal()",
+                    class="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-400 text-[13px] hover:bg-white/10 transition-colors")
+                    | {{t('engine.start_cancel')}}
+
+//- ============================================================
+//- Cycle Detail Slide Panel
+//- ============================================================
+div(*ngIf="showCycleDetail",
+    class="fixed inset-0 z-40 flex justify-end bg-black/40 backdrop-blur-sm",
+    (click)="closeCycleDetail()")
+    div(class="w-full max-w-2xl h-full glass-card rounded-l-xl overflow-hidden flex flex-col",
+        (click)="$event.stopPropagation()")
+        //- Panel Header
+        div(class="flex items-center justify-between px-6 py-4 border-b border-white/5 shrink-0")
+            div(class="flex items-center gap-3")
+                span(class="text-lg font-bold text-white") {{detailCycle?.symbol}}
+                span(*ngIf="detailCycle?.cycle_number",
+                    class="text-xs text-slate-500") {{'#' + detailCycle?.cycle_number}}
+                span(class="text-xs px-2 py-0.5 rounded-full",
+                    [class]="statusBadge(detailCycle?.status)")
+                    | {{detailCycle?.status === 'PENDING_EXTENSION' ? 'PENDING' : detailCycle?.status}}
+            button((click)="closeCycleDetail()",
+                class="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors")
+                svg(xmlns="http://www.w3.org/2000/svg", viewBox="0 0 20 20", fill="currentColor", class="size-5")
+                    path(d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z")
+
+        //- Tabs
+        div(class="flex items-center gap-1 px-6 pt-3 pb-0 shrink-0")
+            button(*ngFor="let tb of [{key:'summary',label:t('detail.summary')},{key:'trades',label:t('detail.trades')},{key:'logs',label:t('detail.event_logs')}]",
+                (click)="setDetailTab(tb.key)",
+                class="px-3 py-2 rounded-t-lg text-xs font-medium transition-colors border-b-2",
+                [class]="detailTab === tb.key ? 'text-indigo-300 border-indigo-400 bg-indigo-500/10' : 'text-slate-500 border-transparent hover:text-slate-300'")
+                | {{tb.label}}
+
+        //- Loading
+        div(*ngIf="detailLoading", class="flex-1 flex items-center justify-center")
+            div(class="text-sm text-slate-500") {{t('common.loading')}}
+
+        //- Panel Content
+        div(*ngIf="!detailLoading", class="flex-1 min-h-0 overflow-y-auto trading-scroll px-6 py-4")
+
+            //- ── Summary Tab ──
+            div(*ngIf="detailTab === 'summary'")
+                //- Key Metrics Grid
+                div(class="grid grid-cols-2 gap-3 mb-5")
+                    div(class="bg-white/5 rounded-lg p-3")
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('detail.started')}}
+                        div(class="text-sm font-medium text-slate-200 mt-1") {{detailCycle?.started_at || '-'}}
+                        div(class="text-[10px] text-slate-600 mt-0.5") {{detailCycle?.days_elapsed || 0}} {{t('detail.days_elapsed')}}
+                    div(class="bg-white/5 rounded-lg p-3")
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('detail.progress')}}
+                        div(class="text-sm font-medium text-slate-200 mt-1")
+                            | {{cycleRoundLabel(detailCycle)}}
+                            span(*ngIf="cycleReverseLabel(detailCycle)", class="ml-1 text-[10px] text-amber-300") {{cycleReverseLabel(detailCycle)}}
+                        div(class="w-full h-1 bg-white/5 rounded-full overflow-hidden mt-1.5")
+                            div(class="h-full rounded-full bg-indigo-500",
+                                [style.width.%]="cycleProgress(detailCycle || {})")
+                    div(class="bg-white/5 rounded-lg p-3")
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('detail.avg_price')}}
+                        div(class="text-sm font-medium text-slate-200 mt-1") ${{detailCycle?.avg_price | number:'1.4-4'}}
+                    div(class="bg-white/5 rounded-lg p-3")
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('detail.current_price')}}
+                        div(class="text-sm font-medium text-slate-200 mt-1") ${{detailCycle?.current_price | number:'1.2-2'}}
+                    div(class="bg-white/5 rounded-lg p-3")
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('detail.profit_rate')}}
+                        div(class="text-sm font-bold mt-1", [class]="profitClass(detailCycle?.profit_rate || 0)")
+                            | {{detailCycle?.profit_rate > 0 ? '+' : ''}}{{detailCycle?.profit_rate | number:'1.2-2'}}%
+                        div(class="text-[10px] text-slate-600 mt-0.5")
+                            | {{t('common.target')}}: {{detailCycle?.target_profit}}%
+                    div(class="bg-white/5 rounded-lg p-3")
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('detail.eval_amount')}}
+                        div(class="text-sm font-medium mt-1", [class]="profitClass(detailCycle?.profit_rate || 0)")
+                            | ${{formatUSD(detailCycle?.eval_amount || 0)}}
+
+                //- Investment Summary
+                div(class="bg-white/5 rounded-lg p-4 mb-5")
+                    h3(class="text-xs font-semibold text-slate-400 uppercase mb-3") {{t('detail.investment')}}
+                    div(class="space-y-2")
+                        div(class="flex items-center justify-between")
+                            span(class="text-[13px] text-slate-400") {{t('detail.total_investment')}}
+                            span(class="text-[13px] text-slate-200 font-medium") ${{formatUSD(detailCycle?.total_investment || 0)}}
+                        div(class="flex items-center justify-between")
+                            span(class="text-[13px] text-slate-400") {{t('detail.total_spent')}}
+                            span(class="text-[13px] text-slate-200 font-medium") ${{formatUSD(detailCycle?.total_spent || 0)}}
+                        div(class="flex items-center justify-between")
+                            span(class="text-[13px] text-slate-400") {{t('detail.remaining')}}
+                            span(class="text-[13px] text-slate-200 font-medium") ${{formatUSD(detailCycle?.remaining_investment || 0)}}
+                        div(class="flex items-center justify-between")
+                            span(class="text-[13px] text-slate-400") {{t('detail.total_qty')}}
+                            span(class="text-[13px] text-slate-200 font-medium") {{detailCycle?.total_qty || 0}} {{t('detail.shares')}}
+                        div(class="flex items-center justify-between")
+                            span(class="text-[13px] text-slate-400") {{t('detail.commission_paid')}}
+                            span(class="text-[13px] text-amber-400 font-medium") ${{formatUSD(detailCycle?.total_commission || 0)}}
+
+                //- Price & Profit Chart
+                div(*ngIf="detailChartData.length > 0", class="bg-white/5 rounded-lg p-4")
+                    h3(class="text-xs font-semibold text-slate-400 uppercase mb-3") {{t('detail.price_trend')}}
+                    //- Profit rate bars
+                    div(class="mb-2")
+                        div(class="text-[10px] text-slate-500 mb-1") {{t('detail.profit_by_round')}}
+                        div(class="flex items-end gap-px h-16")
+                            div(*ngFor="let d of detailChartData",
+                                class="flex-1 rounded-t-sm transition-all min-w-[2px]",
+                                [class]="profitBarClass(d.profit_rate)",
+                                [style.height.%]="chartBarHeight(d.profit_rate, detailChartData, 'profit_rate')",
+                                [title]="'R' + d.round + ': ' + (d.profit_rate > 0 ? '+' : '') + d.profit_rate.toFixed(2) + '%'")
+                    //- Avg price bars
+                    div
+                        div(class="text-[10px] text-slate-500 mb-1") {{t('detail.avg_by_round')}}
+                        div(class="flex items-end gap-px h-16")
+                            div(*ngFor="let d of detailChartData",
+                                class="flex-1 bg-indigo-500/40 rounded-t-sm transition-all min-w-[2px]",
+                                [style.height.%]="chartBarHeight(d.avg_price, detailChartData, 'avg_price')",
+                                [title]="'R' + d.round + ': $' + d.avg_price.toFixed(4)")
+
+            //- ── Trades Tab ──
+            div(*ngIf="detailTab === 'trades'")
+                //- Filter
+                div(class="flex items-center gap-1 mb-4")
+                    button(*ngFor="let f of ['ALL','BUY','SELL','SKIP','EXTEND']",
+                        (click)="setDetailTradeFilter(f)",
+                        class="px-2.5 py-1 rounded text-xs font-medium transition-colors",
+                        [class]="detailTradeFilter === f ? 'bg-indigo-500/30 text-indigo-300 border border-indigo-400/30' : 'text-slate-500 hover:text-slate-300'")
+                        | {{f}}
+                    span(class="ml-auto text-[11px] text-slate-600") {{filteredDetailTrades.length}} trades
+
+                div(*ngIf="filteredDetailTrades.length === 0", class="text-center py-8")
+                    p(class="text-[13px] text-slate-500") {{t('detail.no_trades')}}
+
+                //- Trade List
+                div(class="space-y-2")
+                    div(*ngFor="let td of filteredDetailTrades",
+                        class="bg-white/5 rounded-lg p-3 flex items-center gap-3")
+                        //- Action badge
+                        div(class="flex items-center justify-center w-8 h-8 rounded-lg text-[11px] font-bold shrink-0",
+                            [class]="detailActionClass(td.action)")
+                            | {{td.action?.charAt(0)}}
+                        //- Info
+                        div(class="flex-1 min-w-0")
+                            div(class="flex items-center gap-2")
+                                span(*ngIf="td.action !== 'SKIP'",
+                                    class="text-[13px] font-medium text-slate-200") {{t('common.round')}} {{td.round}}
+                                span(*ngIf="td.action === 'SKIP'",
+                                    class="text-[13px] font-medium text-slate-500") SKIP
+                                span(class="text-[10px] text-slate-600") {{td.trade_date}}
+                            div(class="text-[11px] text-slate-500 mt-0.5")
+                                span(*ngIf="td.action === 'BUY'")
+                                    | {{td.filled_qty}} shares &#64; ${{td.filled_price | number:'1.2-2'}} = ${{td.filled_amount | number:'1.2-2'}}
+                                span(*ngIf="td.action === 'SELL'")
+                                    | Sold {{td.filled_qty}} shares &#64; ${{td.filled_price | number:'1.2-2'}} = ${{td.filled_amount | number:'1.2-2'}}
+                                span(*ngIf="td.action === 'SKIP'")
+                                    | Price: ${{td.order_price | number:'1.2-2'}} — skipped
+                                span(*ngIf="td.action === 'EXTEND'")
+                                    | Extension triggered
+                        //- Right: avg + profit + delete
+                        div(class="flex items-center gap-2")
+                            div(class="text-right shrink-0")
+                                div(class="text-[11px] text-slate-400") Avg ${{td.avg_buy_price | number:'1.4-4'}}
+                                div(class="text-[11px] font-medium", [class]="profitClass(td.profit_rate)")
+                                    | {{td.profit_rate > 0 ? '+' : ''}}{{td.profit_rate | number:'1.2-2'}}%
+                                div(*ngIf="td.commission > 0", class="text-[10px] text-amber-400/70")
+                                    | Fee ${{td.commission | number:'1.2-2'}}
+                            button((click)="deleteTrade(td, $event)",
+                                class="p-1 rounded hover:bg-red-500/20 text-slate-600 hover:text-red-400 transition-colors shrink-0",
+                                title="거래 삭제")
+                                svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-3.5")
+                                    path(stroke-linecap="round", stroke-linejoin="round",
+                                        d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0")
+
+            //- ── Event Logs Tab ──
+            div(*ngIf="detailTab === 'logs'")
+                div(*ngIf="detailLogs.length === 0", class="text-center py-8")
+                    p(class="text-[13px] text-slate-500") {{t('detail.no_logs')}}
+
+                div(class="space-y-2")
+                    div(*ngFor="let log of detailLogs",
+                        class="bg-white/5 rounded-lg p-3 flex items-start gap-3")
+                        //- Type badge
+                        div(class="px-2 py-1 rounded text-[10px] font-medium shrink-0 mt-0.5",
+                            [class]="detailLogTypeClass(log.event_type)")
+                            | {{log.event_type}}
+                        //- Content
+                        div(class="flex-1 min-w-0")
+                            div(class="text-[13px] text-slate-300") {{log.message}}
+                            div(class="text-[10px] text-slate-600 mt-0.5") {{log.created}}
+
+//- ============================================================
+//- Main Dashboard Content
+//- ============================================================
+
+//- Header
+div(class="dx-head")
+    div(class="dx-title")
+        h1 {{t('dash.title')}}
+        span(class="dx-chip", [class.is-paper]="isMock") {{isMock ? '모의투자' : '실계좌'}}
+        span(class="dx-chip dx-conn", [class.is-ok]="apiConnected && !paperAccountIssue")
+            i
+            | {{paperAccountIssue ? '모의계좌 사용 불가' : (apiConnected ? '연결됨' : '연결 확인 필요')}}
+    div(class="dx-tools")
+        button((click)="toggleAutoRefresh()", class="dx-tool", [class.is-on]="autoRefresh", title="자동 갱신")
+            | 자동 갱신
+            span(*ngIf="autoRefresh", class="dx-count") {{countdown}}s
+        button((click)="refreshDashboard()", [disabled]="manualRefreshing || loading", class="dx-tool") {{manualRefreshing ? '갱신 중' : '새로고침'}}
+        span(class="dx-updated") {{lastRefreshKst ? lastRefreshKst.slice(11, 19) : (lastRefresh | date:'HH:mm:ss')}}
+
+//- PAPER Operations Console
+wiz-component-trading-controls(#tradeControls="", [compact]="!legacyMode", [positions]="holdings.concat(daytradePositions, otherHoldings, infiniteBuyCycles)")
+section(*ngIf="showAdminControls && legacyMode && isMock", class="dash-ops-console mb-6", [class]="'state-' + (automationState.code || 'off')")
+    div(class="dash-ops-main")
+        div(class="dash-ops-heading")
+            div
+                div(class="dash-ops-eyebrow") {{isMock ? 'STOCK8 PAPER CONTROL' : 'STOCK8 LIVE ACCOUNT'}}
+                h2 {{automationState.label || '자동매매 OFF'}}
+                p {{automationState.message || '연결 상태와 운용 대상을 확인한 뒤 자동매매를 켜세요.'}}
+            span(class="dash-paper-badge")
+                span
+                | {{isMock ? 'PAPER ONLY' : 'LIVE'}}
+        div(class="dash-health-grid")
+            div(class="dash-health-item", [class]="apiConnected ? 'is-ok' : 'is-error'")
+                span(class="dash-health-icon") {{apiConnected ? '✓' : '!'}}
+                div
+                    strong KIS 연결
+                    small {{apiConnected ? '계좌 연결됨' : (connectionMessage || '확인 필요')}}
+            div(class="dash-health-item", [class]="engineStatus.auto_trade ? 'is-ok' : 'is-waiting'")
+                span(class="dash-health-icon") {{engineStatus.auto_trade ? '✓' : '–'}}
+                div
+                    strong 주문 감시
+                    small {{engineStatus.auto_trade ? '자동 감시 ON' : '사용자에 의해 OFF'}}
+            div(class="dash-health-item", [class]="(automationState.active_cycles || 0) > 0 ? 'is-ok' : 'is-waiting'")
+                span(class="dash-health-icon") {{automationState.active_cycles || 0}}
+                div
+                    strong 활성 사이클
+                    small {{(automationState.active_cycles || 0) > 0 ? '주문 계획 감시 중' : '시작할 사이클 필요'}}
+    aside(*ngIf="isMock", class="dash-ops-action")
+        div(class="dash-switch-copy")
+            span {{isMock ? 'PAPER 자동매매' : '실투자 자동매매'}}
+            strong {{engineStatus.auto_trade ? 'ON' : 'OFF'}}
+        button((click)="toggleAutoTrade()",
+            [disabled]="autoTradeChanging",
+            class="dash-master-switch",
+            [class]="engineStatus.auto_trade ? 'is-on' : ''",
+            [attr.aria-label]="engineStatus.auto_trade ? '자동매매 끄기' : '자동매매 켜기'")
+            span
+        p(*ngIf="isMock && (!apiConnected || !paperReady)") PAPER에서는 토글을 먼저 켤 수 있으며 주문 시 KIS가 계정 유효성을 확인합니다.
+        p(*ngIf="!isMock") 실투자 주문은 설정의 별도 허용이 필요합니다. 자동매매 스위치만으로 주문되지 않습니다.
+        p(*ngIf="apiConnected && paperReady && (automationState.active_cycles || 0) === 0") ON으로 전환한 뒤 무한매수 사이클을 시작하세요.
+        div(class="dash-ops-links")
+            button((click)="runEngineNow()", [disabled]="loading") 즉시 점검
+            a(routerLink="/infinite-buy") 운용 종목 설정
+            a(routerLink="/settings") API 설정
+
+//- Alerts: only what needs attention
+div(*ngIf="!legacyMode", class="dx-alerts")
+    div(*ngIf="privacyLocked || setupRequired", class="dx-alert is-info")
+        strong 시작하려면 증권사 API를 연결하세요
+        span 오른쪽 아래 '시작 가이드'를 따라 하면 돼요. 연결 전에는 자산·수익·보유 종목을 표시하지 않아요.
+    div(*ngIf="isMock && paperAccountIssue", class="dx-alert is-danger")
+        strong KIS 모의투자 계좌를 쓸 수 없습니다
+        span {{paperAccountIssue.since}}부터 KIS 응답: {{paperAccountIssue.reason}} 한국투자증권에서 모의투자 신청과 Open API 계좌 연동을 확인한 뒤, 설정에서 연결 테스트를 다시 하세요.
+    div(*ngIf="!balanceSyncOk && balanceSyncMessage && !setupRequired && !privacyLocked", class="dx-alert is-warn")
+        strong 잔고 조회 실패
+        span {{balanceSyncMessage}}
+    div(*ngIf="totalAsset > 0 && portfolioValue > totalAsset", class="dx-alert is-danger")
+        strong 순자산 초과 노출
+        span 신규 매수가 중단됩니다. 기존 포지션을 정리하세요.
+    div(*ngIf="(infiniteBuySummary.loc_attention || 0) > 0", class="dx-alert is-warn")
+        strong LOC 예약 확인 필요 {{infiniteBuySummary.loc_attention}}건
+        span 무한매수 표에서 예약 상태를 확인하세요.
+    div(*ngFor="let h of tradeVerify.holds", class="dx-alert is-danger")
+        strong 거래 검증 불일치 · {{h.symbol}} 신규 매수 보류
+        span {{h.reason}} — 아래 '거래 검증'에서 KIS 내역을 확인한 뒤 해제하세요.
+
+//- Key numbers
+div(*ngIf="!legacyMode", class="dx-kpis")
+    div(class="dx-kpi")
+        div(class="dx-kpi-label") 총자산
+        div(*ngIf="brokerValuesUnknown", class="dx-kpi-value is-muted") 확인 불가
+        div(*ngIf="!brokerValuesUnknown && !totalAssetPending", class="dx-kpi-value") ₩{{formatKRW(totalAsset)}}
+        div(*ngIf="!brokerValuesUnknown && totalAssetPending", class="dx-kpi-value is-muted") 조회 중
+        div(class="dx-kpi-sub") {{brokerValuesUnknown ? '잔고 조회 실패 · 0원이 아닙니다' : (totalAssetPending ? '보유 평가 반영 전 · 새로고침하면 확정' : (totalAssetVerified ? '잔고 대조 완료' : '추정치 · 잔고 대조 전'))}}
+    div(class="dx-kpi")
+        div(class="dx-kpi-label")
+            span 손익
+            select(class="dx-period", [ngModel]="profitPeriod", (ngModelChange)="setProfitPeriod($event)", aria-label="손익 기간")
+                option(value="1D") 오늘
+                option(value="1W") 1주
+                option(value="1M") 1개월
+        div(*ngIf="profitSnapshotReady", class="dx-kpi-value", [class]="profitChangeClass(profitData.total_profit)") {{signedKRW(profitData.total_profit)}}
+        div(*ngIf="!profitSnapshotReady", class="dx-kpi-value is-muted") 집계 중
+        div(*ngIf="profitSnapshotReady", class="dx-kpi-sub")
+            span([class]="profitChangeClass(profitData.total_return)") {{profitData.total_return > 0 ? '+' : ''}}{{profitData.total_return | number:'1.2-2'}}%
+            |  · 실현 {{signedKRW(profitData.realized_profit || 0)}} · 미실현 {{signedKRW(profitData.unrealized_profit || 0)}}
+    div(class="dx-kpi")
+        div(class="dx-kpi-label") 주문가능
+        div(*ngIf="brokerValuesUnknown", class="dx-kpi-value is-muted") 확인 불가
+        div(*ngIf="!brokerValuesUnknown", class="dx-kpi-value") ₩{{formatKRW(buyingPower)}}
+        div(class="dx-kpi-sub")
+            span(*ngIf="usdSyncOk && exchangeRate > 0") 달러 ${{usdBuyingPower | number:'1.0-0'}} · 환율 {{exchangeRate | number:'1.0-0'}}
+            span(*ngIf="!usdSyncOk") 달러 {{usdQueryDeferred ? '조회 대기' : '조회 실패'}}
+    div(class="dx-kpi")
+        div(class="dx-kpi-label") 주식 보유
+        div(*ngIf="brokerValuesUnknown && displayStockValue <= 0", class="dx-kpi-value is-muted") 확인 불가
+        div(*ngIf="!(brokerValuesUnknown && displayStockValue <= 0)", class="dx-kpi-value") ₩{{formatKRW(displayStockValue)}}
+        div(class="dx-kpi-sub") 단타 {{daytradePositionSummary.count || 0}}종목{{daytradePositionSummary.verified === false ? '(확인 불가)' : ''}} · 무한매수 {{infiniteBuySummary.total || 0}}사이클{{(otherHoldingsSummary.count || 0) > 0 ? ' · 기타 ' + otherHoldingsSummary.count + '종목' : ''}}
+
+//- Strategy seeds (shown when the server sends editable controls)
+div(*ngIf="!legacyMode && automationControls.length > 0", class="dx-card dx-seeds")
+    div(*ngFor="let item of automationControls", class="dx-seed")
+        span(class="dx-seed-name") {{item.title}}
+        ng-container(*ngIf="item.key !== 'infinite_buy'")
+            input([ngModel]="automationSeedDraft(item)", (ngModelChange)="onAutomationSeedInput(item, $event)", type="number", min="0", step="100000", aria-label="배정 시드 (원)")
+            button((click)="saveAutomationItem(item)", [disabled]="automationSaving[item.key]") 저장
+        span(*ngIf="item.key === 'infinite_buy'", class="dx-muted") 종목별 시드
+
+//- Infinite buy cycles
+section(*ngIf="!legacyMode", class="dx-card")
+    div(class="dx-card-head")
+        h2 무한매수
+        div(class="dx-pills")
+            span 진행 {{infiniteBuySummary.total || 0}}
+            span LOC 예약 {{infiniteBuySummary.loc_scheduled || 0}}
+            span(*ngIf="(infiniteBuySummary.loc_attention || 0) > 0", class="is-warn") 확인 필요 {{infiniteBuySummary.loc_attention}}
+    div(*ngIf="infiniteBuyCycles.length === 0", class="dx-empty") 진행 중인 사이클이 없습니다.
+    div(*ngIf="infiniteBuyCycles.length > 0", class="dx-table-wrap")
+        table(class="dx-table")
+            thead
+                tr
+                    th 종목
+                    th 회차
+                    th(class="num") 보유
+                    th(class="num") 평균가
+                    th(class="num") 현재가
+                    th(class="num") 손익률
+                    th LOC 예약
+                    th(class="num") 운영
+            tbody
+                tr(*ngFor="let c of infiniteBuyCycles")
+                    td
+                        div(class="dx-sym")
+                            strong {{c.symbol}}
+                            small {{c.cycle_number ? '#' + c.cycle_number : ''}}
+                            button(*ngIf="!isMock && c.symbol !== 'SOXL'", (click)="tradeControls.lock(c.symbol, !tradeControls.locked(c.symbol))", [disabled]="tradeControls.busy || !tradeControls.state?.configured", class="holding-lock", [attr.aria-label]="c.symbol + (tradeControls.locked(c.symbol) ? ' 자동매매 잠금 해제' : ' 자동매매 잠그기')") {{tradeControls.locked(c.symbol) ? '🔒' : '🔓'}}
+                        div(class="dx-seed-inline")
+                            ng-container(*ngIf="isInfiniteBuySeedReadOnly()")
+                                span(class="dx-muted") 시드 ${{c.total_investment | number:'1.0-0'}} · FireGate
+                            ng-container(*ngIf="!isInfiniteBuySeedReadOnly()")
+                                span(class="dx-muted") 시드 $
+                                input([ngModel]="infiniteBuySeedDraft(c)", (ngModelChange)="onInfiniteBuySeedInput(c, $event)", type="number", min="0", step="1", aria-label="사이클 시드 (USD)")
+                                button((click)="saveInfiniteBuySeed(c, $event)", [disabled]="automationSaving['ib_seed_' + c.id]") 저장
+                    td
+                        div(class="dx-progress")
+                            div(class="dx-progress-bar")
+                                i([style.width.%]="cycleProgress(c)")
+                            span {{cycleRoundLabel(c)}}
+                        span(*ngIf="cycleReverseLabel(c)", class="dx-tag is-warn", title="FireGate 소진 기준(T > 분할-1): 예약은 FireGate 리버스 안내를 따릅니다") {{cycleReverseLabel(c)}}
+                        span(class="dx-status", [class]="statusBadge(c.status)") {{cycleStatusLabel(c.status)}}
+                    td(class="num") {{c.total_qty || 0}}
+                    td(class="num") ${{c.avg_price | number:'1.2-2'}}
+                    td(class="num")
+                        div ${{c.current_price | number:'1.2-2'}}
+                        small(*ngIf="cyclePriceMeta(c)", class="dx-muted") {{cyclePriceMeta(c)}}
+                    td(class="num dx-strong", [class]="profitClass(c.profit_rate || 0)") {{(c.profit_rate || 0) > 0 ? '+' : ''}}{{(c.profit_rate || 0) | number:'1.2-2'}}%
+                    td
+                        span(*ngIf="c.loc_buy_status === 'deferred'", class="dx-muted", title="예약 상태 미조회 — 접수 완료를 뜻하지 않습니다") 미조회
+                        div(*ngIf="c.loc_buy_status !== 'deferred'", class="dx-loc")
+                            span([class]="locStatusBadge(c.loc_buy_status)") {{locStatusLabel(c)}}
+                            small(*ngIf="c.loc_buy_status === 'scheduled'", class="dx-muted") {{c.loc_buy_qty || 0}}주 · ${{c.loc_buy_price | number:'1.2-2'}}
+                            small(*ngIf="c.loc_buy_status !== 'scheduled' && c.loc_buy_message", class="dx-muted dx-ellipsis", [attr.title]="c.loc_buy_message") {{c.loc_buy_message}}
+                            button(*ngIf="c.loc_buy_status !== 'scheduled' && c.status === 'ACTIVE'", (click)="retryLocBuyReservation(c, $event)", [disabled]="automationSaving['loc_retry_' + (c.id || c.symbol)]", class="dx-link") {{automationSaving['loc_retry_' + (c.id || c.symbol)] ? '확인 중' : '예약 재시도'}}
+                    td(class="num")
+                        button((click)="toggleInfiniteBuyCycle(c, $event)", [disabled]="c.status === 'COMPLETED' || c.status === 'PENDING_EXTENSION'", class="dx-toggle", [class]="infiniteBuyCycleToggleClass(c)") {{infiniteBuyCycleToggleLabel(c)}}
+
+//- Day-trade positions
+section(*ngIf="!legacyMode", class="dx-card")
+    div(class="dx-card-head")
+        h2 단타 보유
+        div(class="dx-pills")
+            span {{daytradePositionSummary.count || 0}}종목
+            span 평가 ₩{{formatKRW(daytradePositionSummary.eval_amount_krw || 0)}}
+            span([class]="profitClass(daytradePositionSummary.pnl_krw || 0)") {{signedKRW(daytradePositionSummary.pnl_krw || 0)}}
+    div(*ngIf="daytradePositionSummary.verified === false && daytradePositionSummary.message", class="dx-empty") {{daytradePositionSummary.message}}
+    div(*ngIf="daytradePositions.length === 0", class="dx-empty") {{daytradePositionSummary.verified === false ? '단타 보유 확인 불가' : '보유 중인 단타 종목이 없습니다.'}}
+    div(*ngIf="(daytradePositionSummary.locked_count || 0) > 0", class="dx-muted") 잠긴 종목의 단타 장부 {{daytradePositionSummary.locked_count}}종목은 '기타 보유'에 편입·잠금으로 표시 · 단타 합계 제외
+    div(*ngIf="daytradePositions.length > 0", class="dx-table-wrap")
+        table(class="dx-table")
+            thead
+                tr
+                    th 종목
+                    th 전략
+                    th(class="num") 수량
+                    th(class="num") 평균가
+                    th(class="num") 현재가
+                    th(class="num") 평가금액
+                    th(class="num") 손익
+            tbody
+                tr(*ngFor="let p of daytradePositions")
+                    td
+                        div(class="dx-sym")
+                            span(class="dx-market", [class]="marketBadgeClass(p.market)") {{marketLabel(p.market)}}
+                            strong {{p.name || p.symbol}}
+                            button(*ngIf="!isMock && showAdminControls", (click)="tradeControls.lock(p.symbol, !tradeControls.locked(p.symbol))", [disabled]="tradeControls.busy || !tradeControls.state?.configured", class="holding-lock", [attr.aria-label]="p.symbol + (tradeControls.locked(p.symbol) ? ' 자동매매 잠금 해제' : ' 자동매매 잠그기')") {{tradeControls.locked(p.symbol) ? '🔒' : '🔓'}}
+                        small(class="dx-muted") {{p.symbol}}
+                    td
+                        span(class="dx-strategy") {{strategyLabel(p)}}
+                        div(*ngIf="p.note")
+                            small(class="dx-muted") {{p.note}}
+                    td(class="num") {{p.qty}}
+                    td(class="num") {{formatPositionPrice(p, p.avg_price)}}
+                    td(class="num") {{formatPositionPrice(p, p.current_price)}}
+                    td(class="num") ₩{{formatKRW(p.eval_amount_krw || 0)}}
+                    td(class="num dx-strong", [class]="profitClass(p.pnl_krw || 0)")
+                        div {{signedKRW(p.pnl_krw || 0)}}
+                        small {{(p.pnl_pct || 0) > 0 ? '+' : ''}}{{(p.pnl_pct || 0) | number:'1.2-2'}}%
+
+section(*ngIf="!legacyMode && (otherHoldings.length > 0 || holdingBreakdown.message)", class="dx-card")
+    div(class="dx-card-head")
+        h2 기타 보유 (추세보유 · 편입·잠금 · 미분류)
+        div(class="dx-pills")
+            span {{otherHoldingsSummary.count || 0}}종목
+            span 평가 ₩{{formatKRW(otherHoldingsSummary.eval_amount_krw || 0)}}
+            span([class]="profitClass(otherHoldingsSummary.pnl_krw || 0)") {{signedKRW(otherHoldingsSummary.pnl_krw || 0)}}
+            span(*ngIf="holdingBreakdown.verified === false", class="is-warn") 확인 불가
+    div(*ngIf="holdingBreakdown.message", class="dx-empty") {{holdingBreakdown.message}}
+    div(*ngIf="otherHoldings.length > 0", class="dx-table-wrap")
+        table(class="dx-table")
+            thead
+                tr
+                    th 종목
+                    th 분류
+                    th(class="num") 수량
+                    th(class="num") 평균가
+                    th(class="num") 현재가
+                    th(class="num") 평가금액
+                    th(class="num") 손익
+            tbody
+                tr(*ngFor="let p of otherHoldings")
+                    td
+                        div(class="dx-sym")
+                            span(class="dx-market", [class]="marketBadgeClass(p.market)") {{marketLabel(p.market)}}
+                            strong {{p.name || p.symbol}}
+                            button(*ngIf="!isMock && showAdminControls && p.owner === 'unclassified' && tradeControls.state && !tradeControls.locked(p.symbol)", (click)="tradeControls.lock(p.symbol, true)", [disabled]="tradeControls.busy || !tradeControls.state?.configured", class="holding-lock", [attr.aria-label]="p.symbol + ' 자동매매 잠그기'") 🔓
+                        small(class="dx-muted") {{p.symbol}}
+                    td
+                        span(class="dx-strategy") {{p.owner_label}}
+                        div(*ngIf="p.note")
+                            small(class="dx-muted") {{p.note}}
+                    td(class="num") {{p.qty}}
+                    td(class="num") {{formatPositionPrice(p, p.avg_price)}}
+                    td(class="num") {{formatPositionPrice(p, p.current_price)}}
+                    td(class="num") ₩{{formatKRW(p.eval_amount_krw || 0)}}
+                    td(class="num dx-strong", [class]="profitClass(p.pnl_krw || 0)")
+                        div {{signedKRW(p.pnl_krw || 0)}}
+                        small {{(p.pnl_pct || 0) > 0 ? '+' : ''}}{{(p.pnl_pct || 0) | number:'1.2-2'}}%
+
+//- Per-trade verification (every KIS order checked against the broker)
+section(*ngIf="!legacyMode && tradeVerify.configured", class="dx-card")
+    div(class="dx-card-head")
+        h2 거래 검증
+        div(class="dx-pills")
+            span {{tradeVerifyCount('PASS')}} 정상
+            span(*ngIf="tradeVerifyCount('PENDING') > 0") {{tradeVerifyCount('PENDING')}} 대기
+            span(*ngIf="tradeVerifyCount('FAIL') + tradeVerifyCount('UNCONFIRMED') > 0", class="is-warn") {{tradeVerifyCount('FAIL') + tradeVerifyCount('UNCONFIRMED')}} 불일치
+            span(*ngIf="tradeVerify.last_run?.at") 확인 {{tradeVerify.last_run.at.slice(11, 16)}}
+            button(type="button", class="dx-toggle", (click)="runTradeVerification()", [disabled]="tradeVerifyBusy") {{tradeVerifyBusy ? '확인 중' : '지금 검증'}}
+    div(*ngIf="tradeVerify.recent.length === 0", class="dx-empty") 아직 검증할 주문이 없습니다. 주문이 나가면 KIS 내역과 하나씩 대조합니다.
+    div(*ngIf="tradeVerify.recent.length > 0", class="dx-table-wrap")
+        table(class="dx-table")
+            thead
+                tr
+                    th 주문 시각
+                    th 종목
+                    th(class="num") 주문
+                    th(class="num") 체결
+                    th 결과
+            tbody
+                tr(*ngFor="let r of tradeVerify.recent")
+                    td
+                        div {{r.at?.slice(5, 16)}}
+                        small(class="dx-muted") {{r.order_no ? '#' + r.order_no : '접수번호 없음'}}
+                    td
+                        div(class="dx-sym")
+                            span(class="dx-market", [class]="marketBadgeClass(r.market)") {{marketLabel(r.market)}}
+                            strong {{r.symbol}}
+                    td(class="num") {{r.side_label}} {{r.qty}}주
+                    td(class="num")
+                        span(*ngIf="r.filled_qty") {{r.filled_qty}}주 · {{r.filled_price | number:'1.0-4'}}
+                        span(*ngIf="!r.filled_qty", class="dx-muted") -
+                    td
+                        strong([class]="tradeVerifyClass(r.status)") {{r.status_label}}{{r.acknowledged ? ' · 확인됨' : ''}}
+                        small(class="dx-muted") {{r.reason}}
+                        button(*ngIf="(r.status === 'FAIL' || r.status === 'UNCONFIRMED') && !r.acknowledged", type="button", class="dx-toggle", (click)="acknowledgeTradeVerification(r)", [disabled]="tradeVerifyBusy") 확인·매수 보류 해제
+
+//- Admin details, collapsed
+details(*ngIf="!legacyMode && showAdminControls", class="dx-card dx-details")
+    summary 상세 정보 · 잔고 원천값과 시스템 상태
+    div(class="dx-detail-grid")
+        div(*ngFor="let row of balanceDiagnostics", class="dx-detail")
+            span {{row.label}}
+            strong ₩{{formatKRW(row.amount)}}
+            small([class]="row.ok ? 'is-ok' : 'is-warn'") {{row.ok ? 'OK' : '확인 필요'}} · {{row.source || row.message}}
+        div(class="dx-detail")
+            span 원화 잔고
+            strong ₩{{formatKRW(krwBalance)}}
+            small(*ngIf="krwOrderableSource") {{krwOrderableSource}}
+        div(class="dx-detail")
+            span 사이클 현황
+            strong 활성 {{engineStatus.active_cycles}} · 보유 {{engineStatus.holding_cycles}}
+            small 대기 {{engineStatus.pending_extension_cycles || 0}} · 일시정지 {{engineStatus.paused_cycles || 0}}
+
+//- Engine Controls + Active Cycles
+div(*ngIf="showLegacySections", class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6")
+    //- Engine Control Panel
+    div(class="glass-card p-5")
+        div(class="flex items-center justify-between mb-4")
+            h2(class="text-sm font-semibold text-white") {{t('engine.title')}}
+            div(class="flex items-center gap-1.5")
+                div([class]="engineStatus.auto_trade ? 'status-dot online' : 'status-dot offline'")
+                span(class="text-xs", [class]="engineStatus.auto_trade ? 'text-emerald-400' : 'text-slate-500'")
+                    | {{engineStatus.auto_trade ? t('engine.auto') : t('engine.manual')}}
+
+        div(class="space-y-3")
+            //- Auto Trade Toggle
+            button((click)="toggleAutoTrade()",
+                class="w-full flex items-center justify-between px-3 py-2 rounded-lg transition-colors",
+                [class]="engineStatus.auto_trade ? 'bg-emerald-500/10 border border-emerald-400/20 hover:bg-emerald-500/20' : 'bg-white/5 border border-white/10 hover:bg-white/10'")
+                span(class="text-[13px] font-medium", [class]="engineStatus.auto_trade ? 'text-emerald-300' : 'text-slate-400'")
+                    | {{t('engine.auto_trading')}}
+                div(class="relative w-10 h-5 rounded-full transition-colors",
+                    [class]="engineStatus.auto_trade ? 'bg-emerald-500' : 'bg-slate-600'")
+                    div(class="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform",
+                        [class]="engineStatus.auto_trade ? 'translate-x-5' : 'translate-x-0.5'")
+
+            //- Run Now Button
+            button((click)="runEngineNow()",
+                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-[13px] font-medium hover:bg-indigo-500/30 transition-colors")
+                svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                    path(stroke-linecap="round", stroke-linejoin="round", d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z")
+                span {{t('engine.run_now')}}
+
+            //- Refresh
+            button((click)="refreshDashboard()",
+                [disabled]="manualRefreshing || loading",
+                class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-400 text-[13px] font-medium hover:bg-white/10 transition-colors disabled:opacity-50")
+                svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                    path(stroke-linecap="round", stroke-linejoin="round", d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182")
+                span {{manualRefreshing ? '갱신 중' : t('engine.refresh')}}
+
+        div(class="mt-4 pt-4 border-t border-white/5")
+            div(class="flex items-center justify-between mb-2")
+                div(class="text-[11px] text-slate-500 uppercase") {{t('engine.start_new')}}
+                span(class="text-[11px] text-slate-600") {{watchlistWithoutCycle.length}} {{t('engine.ready_symbols')}}
+
+            div(*ngIf="watchlistWithoutCycle.length > 0")
+                div(class="flex flex-wrap gap-1.5 mb-3")
+                    button(*ngFor="let w of watchlistWithoutCycle",
+                        (click)="selectStartSymbol(w.symbol)",
+                        class="px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition-colors",
+                        [class]="selectedStartSymbol === w.symbol ? 'bg-indigo-500/20 border-indigo-400/30 text-indigo-300' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10 hover:text-slate-300'")
+                        | {{w.symbol}}
+
+                div(class="flex items-center gap-2")
+                    select([(ngModel)]="selectedStartSymbol",
+                        class="flex-1 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-[13px] text-white focus:border-indigo-400/50 focus:outline-none")
+                        option(value="") {{t('engine.select_symbol')}}
+                        option(*ngFor="let w of watchlistWithoutCycle", [value]="w.symbol")
+                            | {{w.symbol}} — {{w.name || ''}} ({{w.cycle_mode}})
+                    button((click)="startSelectedCycle()",
+                        [disabled]="!selectedStartSymbol || startingCycle",
+                        class="px-3 py-2 rounded-lg text-[13px] font-medium transition-colors",
+                        [class]="!selectedStartSymbol || startingCycle ? 'bg-slate-700/60 border border-slate-600/50 text-slate-500 cursor-not-allowed' : 'bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 hover:bg-indigo-500/30'")
+                        | {{startingCycle ? t('common.loading') : t('engine.start_selected')}}
+
+            div(*ngIf="watchlistWithoutCycle.length === 0",
+                class="px-3 py-2 rounded-lg bg-white/5 border border-white/5 text-[12px] text-slate-500")
+                | {{t('engine.no_startable_symbols')}}
+
+        //- Summary
+        div(class="mt-4 pt-4 border-t border-white/5")
+            div(class="grid grid-cols-5 gap-2 text-center")
+                div
+                    div(class="text-lg font-bold text-indigo-400") {{engineStatus.active_cycles}}
+                    div(class="text-[10px] text-slate-500 uppercase") {{t('engine.active')}}
+                div
+                    div(class="text-lg font-bold text-amber-400") {{engineStatus.holding_cycles}}
+                    div(class="text-[10px] text-slate-500 uppercase") {{t('engine.holding')}}
+                div
+                    div(class="text-lg font-bold text-orange-400") {{engineStatus.pending_extension_cycles || 0}}
+                    div(class="text-[10px] text-slate-500 uppercase") {{t('engine.pending')}}
+                div
+                    div(class="text-lg font-bold text-slate-400") {{engineStatus.paused_cycles || 0}}
+                    div(class="text-[10px] text-slate-500 uppercase") {{t('engine.paused')}}
+                div
+                    div(class="text-lg font-bold text-emerald-400") {{engineStatus.completed_cycles}}
+                    div(class="text-[10px] text-slate-500 uppercase") {{t('engine.done')}}
+
+        //- Start Cycle for Watchlist Items without Active Cycle
+        div(*ngIf="watchlistWithoutCycle.length > 0",
+            class="mt-4 pt-4 border-t border-white/5")
+            div(class="text-[11px] text-slate-500 uppercase mb-2") {{t('engine.quick_start')}}
+            div(class="space-y-1.5")
+                div(*ngFor="let w of watchlistWithoutCycle",
+                    class="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/3 hover:bg-white/5 transition-colors")
+                    div(class="flex items-center gap-2")
+                        span(class="text-xs font-medium text-slate-300") {{w.symbol}}
+                        span(*ngIf="w.name", class="text-[10px] text-slate-500 truncate max-w-[120px]") {{w.name}}
+                        span(class="text-[10px] px-1.5 py-0.5 rounded-full",
+                            [class]="w.cycle_mode === 'auto' ? 'bg-emerald-500/10 text-emerald-400' : w.cycle_mode === 'confirm' ? 'bg-amber-500/10 text-amber-400' : 'bg-indigo-500/10 text-indigo-400'")
+                            | {{w.cycle_mode}}
+                    button((click)="startCycle(w.symbol)",
+                        class="text-[11px] px-2 py-1 rounded bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 hover:bg-indigo-500/30 transition-colors")
+                        | {{t('engine.start')}}
+
+    //- Active Cycles
+    div(class="lg:col-span-2 glass-card p-5")
+        h2(class="text-sm font-semibold text-white mb-4") {{t('cycle.title')}}
+
+        div(*ngIf="cycles.length === 0", class="text-center py-8")
+            svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1", stroke="currentColor",
+                class="size-10 mx-auto text-slate-600 mb-2")
+                path(stroke-linecap="round", stroke-linejoin="round", d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6")
+            p(class="text-[13px] text-slate-500") {{t('cycle.no_active')}}
+            p(class="text-xs text-slate-600 mt-1") {{t('cycle.no_active_desc')}}
+
+        div(class="space-y-3")
+            div(*ngFor="let cycle of cycles",
+                (click)="openCycleDetail(cycle)",
+                class="bg-white/5 rounded-lg p-4 border border-white/5 hover:border-white/10 transition-colors cursor-pointer",
+                [class]="cycle.status === 'PENDING_EXTENSION' ? 'border-orange-400/20' : ''")
+                //- Header
+                div(class="flex items-center justify-between mb-3")
+                    div(class="flex items-center gap-2")
+                        span(class="text-sm font-bold text-white") {{cycle.symbol}}
+                        span(*ngIf="cycle.cycle_number",
+                            class="text-[10px] text-slate-500") {{'#' + cycle.cycle_number}}
+                        span(class="text-xs px-2 py-0.5 rounded-full", [class]="statusBadge(cycle.status)")
+                            | {{cycle.status === 'PENDING_EXTENSION' ? 'PENDING' : cycle.status}}
+                    div(class="flex items-center gap-1.5")
+                        //- Cycle Control Buttons
+                        button(*ngIf="cycle.status !== 'COMPLETED'",
+                            (click)="openEditModal(cycle, $event)",
+                            [title]="t('cycle.edit_title')",
+                            class="p-1 rounded hover:bg-indigo-500/20 text-slate-500 hover:text-indigo-400 transition-colors")
+                            svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                                path(stroke-linecap="round", stroke-linejoin="round", d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10")
+                        button(*ngIf="cycle.status === 'PAUSED'",
+                            (click)="resumeCycle(cycle, $event)",
+                            title="Resume",
+                            class="p-1 rounded hover:bg-emerald-500/20 text-slate-500 hover:text-emerald-400 transition-colors")
+                            svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                                path(stroke-linecap="round", stroke-linejoin="round", d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z")
+                        button(*ngIf="cycle.status !== 'PAUSED' && cycle.status !== 'COMPLETED' && cycle.status !== 'PENDING_EXTENSION'",
+                            (click)="pauseCycle(cycle, $event)",
+                            title="Pause",
+                            class="p-1 rounded hover:bg-amber-500/20 text-slate-500 hover:text-amber-400 transition-colors")
+                            svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                                path(stroke-linecap="round", stroke-linejoin="round", d="M15.75 5.25v13.5m-7.5-13.5v13.5")
+                        button(*ngIf="cycle.status !== 'COMPLETED'",
+                            (click)="forceCloseCycle(cycle, $event)",
+                            title="Force Close",
+                            class="p-1 rounded hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition-colors")
+                            svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                                path(stroke-linecap="round", stroke-linejoin="round", d="M6 18 18 6M6 6l12 12")
+                        button(*ngIf="cycle.status === 'PAUSED' || cycle.status === 'COMPLETED'",
+                            (click)="deleteCycle(cycle, $event)",
+                            [title]="t('cycle.delete_btn')",
+                            class="p-1 rounded hover:bg-rose-500/20 text-slate-500 hover:text-rose-400 transition-colors")
+                            svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4")
+                                path(stroke-linecap="round", stroke-linejoin="round", d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0")
+                        //- Profit Rate
+                        div(class="text-right ml-2")
+                            div(class="text-sm font-semibold", [class]="profitClass(cycle.profit_rate)")
+                                | {{cycle.profit_rate > 0 ? '+' : ''}}{{cycle.profit_rate | number:'1.2-2'}}%
+                            div(class="text-xs text-slate-500") {{t('common.target')}}: {{cycle.target_profit}}%
+
+                //- Paused overlay message
+                div(*ngIf="cycle.status === 'PAUSED'",
+                    class="mb-3 px-3 py-2 rounded-lg bg-slate-500/10 border border-slate-400/20 text-xs text-slate-400 flex items-center gap-2")
+                    svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-4 shrink-0")
+                        path(stroke-linecap="round", stroke-linejoin="round", d="M15.75 5.25v13.5m-7.5-13.5v13.5")
+                    span {{t('cycle.paused_msg')}}
+
+                //- Pending Extension message + buttons
+                div(*ngIf="cycle.status === 'PENDING_EXTENSION'",
+                    class="mb-3 px-3 py-2.5 rounded-lg bg-orange-500/10 border border-orange-400/20")
+                    div(class="flex items-center gap-2 mb-2")
+                        svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor",
+                            class="size-4 shrink-0 text-orange-400")
+                            path(stroke-linecap="round", stroke-linejoin="round", d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z")
+                        span(class="text-xs text-orange-300 font-medium") {{cycle.division_count}}{{t('cycle.pending_suffix')}}
+                    div(class="flex items-center gap-2")
+                        button((click)="openExtensionModal(cycle, $event)",
+                            class="flex-1 px-3 py-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-medium hover:bg-indigo-500/30 transition-colors text-center")
+                            | {{t('cycle.extend_btn')}}
+                        button((click)="keepHolding(cycle, $event)",
+                            class="flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-400 text-xs font-medium hover:bg-white/10 transition-colors text-center")
+                            | {{t('cycle.keep_holding')}}
+
+                //- Progress Bar
+                div(class="mb-3")
+                    div(class="flex items-center justify-between text-xs text-slate-400 mb-1")
+                        span {{cycleRoundLabel(cycle)}}{{cycleReverseLabel(cycle) ? ' · ' + cycleReverseLabel(cycle) : ''}}
+                        span {{cycleProgress(cycle)}}%
+                    div(class="w-full h-1.5 bg-white/5 rounded-full overflow-hidden")
+                        div(class="h-full rounded-full transition-all duration-500",
+                            [class]="cycle.status === 'HOLDING' ? 'bg-amber-500' : cycle.status === 'PAUSED' ? 'bg-slate-500' : cycle.status === 'PENDING_EXTENSION' ? 'bg-orange-500' : 'bg-indigo-500'",
+                            [style.width.%]="cycleProgress(cycle)")
+
+                //- Details
+                div(class="grid grid-cols-4 gap-3 text-center")
+                    div
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('cycle.avg_price')}}
+                        div(class="text-xs font-medium text-slate-300 mt-0.5") ${{cycle.avg_price | number:'1.2-4'}}
+                    div
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('cycle.current')}}
+                        div(class="text-xs font-medium text-slate-300 mt-0.5") ${{cycle.current_price | number:'1.2-2'}}
+                    div
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('cycle.invested')}}
+                        div(class="text-xs font-medium text-slate-300 mt-0.5") ${{cycle.total_spent | number:'1.0-0'}}
+                    div
+                        div(class="text-[10px] text-slate-500 uppercase") {{t('cycle.remaining')}}
+                        div(class="text-xs font-medium text-slate-300 mt-0.5") ${{cycle.remaining_investment | number:'1.0-0'}}
+
+//- ============================================================
+//- Today's Trade Preview (Buy + Sell)
+//- ============================================================
+div(*ngIf="showLegacySections", class="glass-card p-5 mb-6")
+    div(class="flex items-center justify-between mb-3")
+        div(class="flex items-center gap-2")
+            h2(class="text-sm font-semibold text-white") {{t('dash.trade_preview')}}
+            span(*ngIf="tradePreviews.length > 0",
+                class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300") {{tradePreviews.length}}
+        div(class="flex items-center gap-2")
+            span(*ngIf="!tradePreviewApiConnected && !apiConnected && !tradePreviewLoading",
+                class="text-[10px] text-amber-400") {{t('dash.preview_no_api')}}
+            button((click)="loadTradePreview()",
+                [disabled]="tradePreviewLoading",
+                class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors bg-indigo-500/10 border border-indigo-400/20 text-indigo-300 hover:bg-indigo-500/20 disabled:opacity-50")
+                svg(xmlns="http://www.w3.org/2000/svg", fill="none", viewBox="0 0 24 24", stroke-width="1.5", stroke="currentColor", class="size-3.5")
+                    path(stroke-linecap="round", stroke-linejoin="round", d="M16.023 9.348h4.992V4.356m-.58 13.23a9 9 0 0 1-15.292-3.154m-.78-4.183A9 9 0 0 1 8.98 3.98a8.998 8.998 0 0 1 6.043 2.338l1.0 1.03")
+                span {{t('engine.refresh')}}
+
+    //- Loading
+    div(*ngIf="tradePreviewLoading", class="flex items-center justify-center py-6")
+        div(class="text-[13px] text-slate-500") {{t('common.loading')}}
+
+    //- Preview Content
+    div(*ngIf="!tradePreviewLoading")
+        div(*ngIf="tradePreviews.length === 0", class="text-center py-4")
+            p(class="text-[13px] text-slate-500") {{t('dash.no_preview')}}
+
+        div(class="space-y-2")
+            div(*ngFor="let p of tradePreviews",
+                class="bg-white/5 rounded-lg p-3 border border-white/5")
+                //- Header Row
+                div(class="flex items-center justify-between mb-2")
+                    div(class="flex items-center gap-2")
+                        span(class="text-sm font-bold text-white") {{p.symbol}}
+                        span(class="text-[10px] text-slate-500") {{'#' + p.cycle_number}}
+                        //- Buy badge
+                        span(*ngIf="p.should_buy",
+                            class="text-[10px] px-1.5 py-0.5 rounded-full",
+                            [class]="tradePreviewBuyClass(p)") {{p.order_type}}
+                        //- Sell badge
+                        span(*ngIf="p.should_sell",
+                            class="text-[10px] px-1.5 py-0.5 rounded-full",
+                            [class]="tradePreviewSellClass(p)")
+                            | {{p.sell_type === 'PARTIAL_SELL' ? 'P.SELL' : 'SELL'}}
+                        span(*ngIf="!p.should_buy && !p.should_sell",
+                            class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-500/20 text-slate-400") —
+                    div(class="text-right")
+                        div(*ngIf="p.should_sell",
+                            class="text-sm font-semibold text-emerald-300") +{{p.profit_rate | number:'1.2-2'}}%
+                        div(*ngIf="p.should_buy && !p.should_sell",
+                            class="text-sm font-semibold text-indigo-300") ${{formatUSD(p.buy_amount)}}
+                        div(*ngIf="!p.should_buy && !p.should_sell",
+                            class="text-sm font-semibold text-slate-500") —
+
+                //- Buy Detail (when buying)
+                div(*ngIf="p.should_buy", class="grid grid-cols-4 gap-2 text-center mb-1")
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.preview_price')}}
+                        div(class="text-xs font-medium text-slate-300") ${{p.loc_price | number:'1.2-2'}}
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.preview_qty')}}
+                        div(class="text-xs font-medium text-slate-300") {{p.order_qty}}{{t('detail.shares')}}
+                    div
+                        div(class="text-[10px] text-slate-500") {{previewRoundTitle(p)}}
+                        div(class="text-xs font-medium text-slate-300") {{previewRoundValue(p)}}
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.preview_amount')}}
+                        div(class="text-xs font-medium text-indigo-300") ${{formatUSD(p.order_qty * p.loc_price)}}
+
+                //- Sell Detail (when selling)
+                div(*ngIf="p.should_sell", class="grid grid-cols-4 gap-2 text-center mb-1")
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.sell_current')}}
+                        div(class="text-xs font-medium text-slate-300") ${{p.current_price | number:'1.2-2'}}
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.sell_qty')}}
+                        div(class="text-xs font-medium text-emerald-300") {{p.sell_qty}}{{t('detail.shares')}}
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.sell_type')}}
+                        div(class="text-xs font-medium text-slate-300") {{p.sell_type === 'PARTIAL_SELL' ? t('dash.sell_partial') : t('dash.sell_full')}}
+                    div
+                        div(class="text-[10px] text-slate-500") {{t('dash.sell_profit')}}
+                        div(class="text-xs font-medium text-emerald-300") +{{p.profit_rate | number:'1.2-2'}}%
+
+                //- Reason
+                div(class="mt-1 text-[11px] text-slate-500 truncate")
+                    span(*ngIf="p.buy_reason") {{p.buy_reason}}
+                    span(*ngIf="p.sell_reason && p.buy_reason") &nbsp;|&nbsp;
+                    span(*ngIf="p.sell_reason") {{p.sell_reason}}
+
+//- Holdings Table
+div(*ngIf="showLegacySections", class="glass-card p-5 mb-6")
+    div(class="flex items-center justify-between mb-4")
+        h2(class="text-sm font-semibold text-white") {{t('holdings.title')}}
+        span(class="text-xs text-slate-500") {{holdings.length}} {{t('holdings.stocks')}}
+
+    div(*ngIf="holdings.length === 0", class="text-center py-6")
+        p(class="text-[13px] text-slate-500") {{t('holdings.no_holdings')}}
+
+    div(*ngIf="holdings.length > 0", class="overflow-x-auto")
+        table(class="w-full text-left")
+            thead
+                tr(class="border-b border-white/5")
+                    th(class="pb-2 text-xs font-medium text-slate-500 uppercase tracking-wider") {{t('hist.symbol')}}
+                    th(class="pb-2 text-xs font-medium text-slate-500 uppercase tracking-wider text-right") {{t('hist.qty')}}
+                    th(class="pb-2 text-xs font-medium text-slate-500 uppercase tracking-wider text-right") {{t('cycle.avg_price')}}
+                    th(class="pb-2 text-xs font-medium text-slate-500 uppercase tracking-wider text-right") {{t('cycle.current')}}
+                    th(class="pb-2 text-xs font-medium text-slate-500 uppercase tracking-wider text-right") {{t('hist.eval')}}
+                    th(class="pb-2 text-xs font-medium text-slate-500 uppercase tracking-wider text-right") {{t('hist.pl')}}
+            tbody
+                tr(*ngFor="let h of holdings", class="border-b border-white/3 hover:bg-white/3 transition-colors")
+                    td(class="py-2.5 text-[13px] font-medium text-white") {{h.symbol}}
+                    td(class="py-2.5 text-[13px] text-slate-300 text-right") {{h.qty}}
+                    td(class="py-2.5 text-[13px] text-slate-300 text-right") ${{h.avg_price | number:'1.2-4'}}
+                    td(class="py-2.5 text-[13px] text-slate-300 text-right") ${{h.current_price | number:'1.2-2'}}
+                    td(class="py-2.5 text-[13px] text-slate-300 text-right") ${{h.eval_amount | number:'1.2-2'}}
+                    td(class="py-2.5 text-[13px] font-medium text-right", [class]="profitClass(h.profit_rate)")
+                        | {{h.profit_rate > 0 ? '+' : ''}}{{h.profit_rate | number:'1.2-2'}}%
+
+//- Recent Trade Logs
+div(*ngIf="showLegacySections", class="glass-card p-5")
+    div(class="flex items-center justify-between mb-4")
+        h2(class="text-sm font-semibold text-white") {{t('activity.title')}}
+        a(routerLink="/history", class="text-xs text-indigo-400 hover:text-indigo-300 font-medium") {{t('activity.view_all')}}
+
+    div(*ngIf="recentLogs.length === 0", class="text-center py-6")
+        p(class="text-[13px] text-slate-500") {{t('activity.no_activity')}}
+
+    div(class="space-y-2")
+        div(*ngFor="let log of recentLogs; let i = index",
+            (click)="expandedLogs.has(i) ? expandedLogs.delete(i) : expandedLogs.add(i); service.render();",
+            class="flex items-start gap-3 px-3 py-2 rounded-lg bg-white/3 hover:bg-white/5 transition-colors cursor-pointer")
+            div(class="flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold flex-shrink-0 mt-0.5",
+                [class]="log.action === 'BUY' ? 'bg-indigo-500/20 text-indigo-300' : log.action === 'SELL' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-500/20 text-slate-400'")
+                | {{log.action?.charAt(0) || '?'}}
+            div(class="flex-1 min-w-0")
+                div(class="text-[13px] text-slate-300",
+                    [class]="expandedLogs.has(i) ? 'whitespace-pre-wrap break-all' : 'truncate'")
+                    | {{log.message}}
+                div(class="text-[11px] text-slate-500") {{log.symbol}} · {{log.created}}
+            span(class="text-xs px-2 py-0.5 rounded-full flex-shrink-0",
+                [class]="log.event_type === 'ERROR' ? 'bg-red-500/20 text-red-300' : 'bg-white/5 text-slate-400'")
+                | {{log.event_type}}
